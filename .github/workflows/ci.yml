@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Types, build and package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - name: CLI runs from the built package
+        run: node dist/cli.js --version && node dist/cli.js robots --block training > /dev/null
+      - name: No runtime dependencies
+        run: test "$(node -p "Object.keys(require('./package.json').dependencies ?? {}).length")" = "0"
+      - run: npm pack --dry-run
+
+  test:
+    name: Node ${{ matrix.node }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: ['20', '22', '24']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t botlens:test .
+      - name: CLI works in the container
+        run: |
+          docker run --rm botlens:test robots --block training | grep -q "User-agent: GPTBot"
+      - name: Dashboard starts, needs a password, and reads mounted logs
+        run: |
+          mkdir -p logs
+          for i in $(seq 1 20); do echo "20.15.240.10 - - [01/Nov/2026:10:00:0$((i % 10)) +0000] \"GET /p$i HTTP/1.1\" 200 500 \"-\" \"GPTBot/1.2\"" >> logs/access.log; done
+          chmod -R a+rX logs
+          docker run -d --name botlens -p 4300:4300 -e BOTLENS_PASSWORD=ci-password-123 -e BOTLENS_PROJECTS=ci=/logs/access.log -v "$PWD/logs:/logs:ro" botlens:test
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:4300/healthz && break; sleep 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4300/api/projects)" = 401
+          curl -s -c jar -o /dev/null -w '%{http_code}\n' -d password=ci-password-123 http://127.0.0.1:4300/login | grep -q 303
+          curl -fs -b jar http://127.0.0.1:4300/api/projects | grep -q '"aiRequests":20'
+          test "$(docker inspect -f '{{.Config.User}}' botlens:test)" = node
+      - if: failure()
+        run: docker logs botlens || true
+      - name: Without a password it refuses to listen on the network
+        run: |
+          docker run --rm botlens:test 2>&1 | grep -q "Set BOTLENS_PASSWORD" && echo "refused as expected"

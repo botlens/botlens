@@ -1,0 +1,15 @@
+name: ✨ Feature request
+description: An idea for botlens
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The problem you want solved matters more than the exact solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could botlens help?

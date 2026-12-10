@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A missing AI crawler
+    url: https://github.com/ckgiri/known-ai-bots/issues/new
+    about: The crawler list comes from Known AI Bots. Please suggest new crawlers there.
+  - name: Security problem
+    url: https://github.com/botlens/botlens/security/advisories/new
+    about: Please report security problems privately.

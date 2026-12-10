@@ -1,0 +1,26 @@
+# Run botlens on a server. Put BOTLENS_PASSWORD=... in a .env file next to this one, then: docker compose up -d
+# The dashboard is then on http://127.0.0.1:4300 on the server. To reach it from outside,
+# put it behind a reverse proxy with HTTPS (Caddy, nginx, Traefik) or an SSH tunnel.
+services:
+  botlens:
+    image: ghcr.io/botlens/botlens:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4300:4300"
+    environment:
+      BOTLENS_PASSWORD: ${BOTLENS_PASSWORD:?Set BOTLENS_PASSWORD in .env (at least 8 characters)}
+      # name=path, separated by commas. Paths are inside the container (see volumes).
+      BOTLENS_PROJECTS: "mysite=/logs/nginx/access.log"
+      # Alerts for new AI crawlers and crawling spikes: Slack, Discord or any URL that takes JSON.
+      # BOTLENS_WEBHOOKS: "https://hooks.slack.com/services/..."
+    volumes:
+      - botlens-data:/data
+      - /var/log/nginx:/logs/nginx:ro
+      # For SSH projects (ssh://user@host/var/log/nginx/access.log), share your keys read-only:
+      # - ~/.ssh:/home/node/.ssh:ro
+    # Logs are often readable only by the "adm" group (id 4 on Debian and Ubuntu):
+    group_add:
+      - "4"
+
+volumes:
+  botlens-data:

@@ -1,0 +1,17 @@
+name: 📄 Log format or source
+description: botlens can't read your logs, or you'd like a new source (Cloudflare, Vercel, S3, New Relic…)
+labels: [log-format]
+body:
+  - type: input
+    id: source
+    attributes:
+      label: Server, platform or service
+      placeholder: Caddy, Traefik, Cloudflare Logpush, Vercel log drain, CloudFront…
+    validations:
+      required: true
+  - type: textarea
+    id: lines
+    attributes:
+      label: A few sample log lines
+      description: Replace real IPs and private paths.
+      render: text
